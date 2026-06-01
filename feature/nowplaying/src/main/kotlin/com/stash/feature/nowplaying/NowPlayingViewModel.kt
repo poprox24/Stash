@@ -70,6 +70,9 @@ class NowPlayingViewModel @Inject constructor(
     // codebase (see LyricsBackfillScheduler for the same shape — it's
     // not Hilt-injectable in this project).
     private val lyricsRepository: LyricsRepository,
+    private val likeDispatcher: LikeDestinationDispatcher,
+    private val likePreferences: LikePreferences,
+    private val tokenManager: TokenManager,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -720,6 +723,16 @@ class NowPlayingViewModel @Inject constructor(
 
                 if (wasLiked) {
                     stashLikedRepository.remove(finalTrackId)
+                    val destinations = buildSet {
+                        if (likePreferences.heartDefaultSpotifyNow() &&
+                            tokenManager.spotifyAuthState.value is AuthState.Connected)
+                            add(Destination.SPOTIFY)
+                        if (likePreferences.heartDefaultYtMusicNow())
+                            add(Destination.YT_MUSIC)
+                    }
+                    if (destinations.isNotEmpty()) {
+                        likeDispatcher.like(track, destinations)
+                    }
                 } else {
                     stashLikedRepository.add(finalTrackId)
                 }
